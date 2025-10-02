@@ -1,0 +1,264 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <title>Tic-Tac-Toe Game</title>
+    <style>
+        .game-container {
+            text-align: center;
+            margin: 20px;
+        }
+
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            grid-gap: 5px;
+            margin: 20px auto;
+            width: 310px;
+        }
+
+        .cell {
+            width: 100px;
+            height: 100px;
+            border: 2px solid #333;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2em;
+            cursor: pointer;
+            background: #f8f9fa;
+        }
+
+            .cell:hover {
+                background: #e9ecef;
+            }
+
+        .game-info {
+            margin: 20px;
+        }
+
+        .status {
+            font-size: 1.2em;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>Tic-Tac-Toe</h1>
+
+        <div class="game-info">
+            <input type="text" id="usernameInput" placeholder="Enter your username" />
+            <button id="registerButton">Join Game</button>
+        </div>
+
+        <div class="status" id="status">Disconnected</div>
+
+        <div class="game-board">
+            <div class="cell" data-index="0"></div>
+            <div class="cell" data-index="1"></div>
+            <div class="cell" data-index="2"></div>
+            <div class="cell" data-index="3"></div>
+            <div class="cell" data-index="4"></div>
+            <div class="cell" data-index="5"></div>
+            <div class="cell" data-index="6"></div>
+            <div class="cell" data-index="7"></div>
+            <div class="cell" data-index="8"></div>
+        </div>
+
+        <button id="createGameButton" style="display:none;">Create New Game</button>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/6.0.1/signalr.min.js"></script>
+    <script>
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl("/gameHub")
+            .build();
+
+        let currentPlayer = null;
+        let currentGame = null;
+
+        // Connection management
+        connection.start().then(() => {
+            document.getElementById('status').textContent = 'Connected - Please register';
+        }).catch(err => console.error(err));
+
+        // Server event handlers
+        connection.on("PlayerRegistered", (player) => {
+            currentPlayer = player;
+            document.getElementById('status').textContent = `Registered as: ${player.username}`;
+            document.getElementById('createGameButton').style.display = 'block';
+        });
+
+        connection.on("GameCreated", (game) => {
+            currentGame = game;
+            document.getElementById('status').textContent = `Game created! Waiting for opponent... (You are X)`;
+        });
+
+        connection.on("ReceiveMessage", (user, message) => {
+            console.log(`${user}: ${message}`);
+        });
+                                         connection.on("GameStarted", (game) => {
+            currentGame = game;
+
+            
+            const isPlayer1 = game.player1Id === currentPlayer.id;
+            const isPlayer2 = game.player2Id === currentPlayer.id;
+            const symbol = isPlayer1 ? 'X' : 'O';
+            const isMyTurn = game.currentPlayerId === currentPlayer.id;
+
+            console.log("Game Started Debug:", {
+                currentPlayerId: currentPlayer.id,
+                gamePlayer1Id: game.player1Id,  
+                gamePlayer2Id: game.player2Id,  
+                isPlayer1: isPlayer1,
+                isPlayer2: isPlayer2,
+                symbol: symbol,
+                isMyTurn: isMyTurn
+            });
+
+            document.getElementById('status').textContent = `Game started! You are ${symbol} - ${isMyTurn ? 'Your turn!' : 'Opponent\'s turn...'}`;
+            updateBoard(game.boardState);
+        });
+
+                                connection.on("MoveMade", (data) => {
+            console.log("MoveMade received:", data);
+
+            //Update the currentGame state with the new turn
+            if (currentGame) {
+                currentGame.currentPlayerId = data.currentPlayerId;
+                currentGame.boardState = data.boardState;
+            }
+
+            updateBoard(data.boardState);
+            const isMyTurn = data.currentPlayerId === currentPlayer.id;
+            document.getElementById('status').textContent = isMyTurn ? 'Your turn!' : 'Opponent\'s turn...';
+
+            console.log("After MoveMade - currentTurn:", currentGame?.currentPlayerId, "isMyTurn:", isMyTurn);
+        });
+
+                       connection.on("GameWon", (data) => {
+            console.log("GAME WON EVENT:", data);
+
+            if (currentGame) {
+                currentGame.status = "Finished";
+                currentGame.boardState = data.board;
+            }
+
+            updateBoard(data.board);
+            const isWinner = data.winner === currentPlayer.id;
+            document.getElementById('status').textContent = isWinner ? 'You won! :D' : 'You lost! :(';
+
+            
+            alert(isWinner ? 'Congratulations! You won! :DD' : 'Game over! You lost. :(');
+        });
+
+                connection.on("GameDraw", (board) => {
+            if (currentGame) {
+                currentGame.status = "Finished";
+                currentGame.boardState = board;
+            }
+            updateBoard(board);
+            document.getElementById('status').textContent = 'Game ended in a draw! 🤝';
+        });
+                connection.on("AvailableGamesUpdated", (games) => {
+            console.log("Available games:", games);
+
+            // Store games for joining
+            window.availableGames = games;
+        });
+                connection.on("GameCreated", (game) => {
+            currentGame = game;
+            document.getElementById('status').textContent = `Game created! Waiting for opponent... (You are X)`;
+            document.getElementById('createGameButton').style.display = 'none';
+        });
+
+
+        // Button handlers
+        document.getElementById('registerButton').addEventListener('click', () => {
+            const username = document.getElementById('usernameInput').value.trim();
+            if (username) {
+                connection.invoke("RegisterPlayer", username);
+            }
+        });
+
+        document.getElementById('createGameButton').addEventListener('click', () => {
+            connection.invoke("CreateGame");
+        });
+
+        // Cell click handlers
+        document.querySelectorAll('.cell').forEach(cell => {
+            cell.addEventListener('click', (e) => {
+                console.log("Cell clicked!", {
+                    hasCurrentGame: !!currentGame,
+                    gameStatus: currentGame?.status,
+                    currentPlayerId: currentPlayer?.id,
+                    currentTurn: currentGame?.currentPlayerId,
+                    isMyTurn: currentGame?.currentPlayerId === currentPlayer?.id
+                });
+
+                if (!currentGame || currentGame.status !== "Playing") {
+                    console.log("Cannot move - no active game or wrong status");
+                    return;
+                }
+
+                if (currentGame.currentPlayerId !== currentPlayer.id) {
+                    console.log("Cannot move - not your turn");
+                    return;
+                }
+
+                const index = parseInt(e.target.dataset.index);
+                console.log(`Making move at position ${index} in game ${currentGame.id}`);
+
+                connection.invoke("MakeMove", currentGame.id, index).catch(err => {
+                    console.error("Move failed:", err);
+                });
+            });
+        });
+
+
+
+
+        // update board
+                function updateBoard(boardState) {
+            document.querySelectorAll('.cell').forEach(cell => {
+                const index = parseInt(cell.dataset.index);
+                const symbol = boardState[index];
+                cell.textContent = symbol === '_' ? '' : symbol;
+            });
+        }
+
+
+                // Update cell click handler to actually make moves
+        document.querySelectorAll('.cell').forEach(cell => {
+            cell.addEventListener('click', (e) => {
+                if (!currentGame || currentGame.Status !== "Playing") return;
+
+                const index = parseInt(e.target.dataset.index);
+                connection.invoke("MakeMove", currentGame.id, index);
+            });
+        });
+
+
+        const joinButton = document.createElement('button');
+        joinButton.textContent = 'Join Random Game';
+        joinButton.id = 'joinGameButton';
+        joinButton.style.display = 'none';
+        document.querySelector('.game-info').appendChild(joinButton);
+
+        joinButton.addEventListener('click', () => {
+            if (window.availableGames && window.availableGames.length > 0) {
+                connection.invoke("JoinGame", window.availableGames[0].id);
+            } else {
+                alert('No games available!');
+            }
+        });
+
+                connection.on("PlayerRegistered", (player) => {
+            currentPlayer = player;
+            document.getElementById('status').textContent = `Registered as: ${player.username}`;
+            document.getElementById('createGameButton').style.display = 'block';
+            document.getElementById('joinGameButton').style.display = 'block';
+        });
+    </script>
+</body>
+</html>
