@@ -1,0 +1,70 @@
+﻿@model TicTacToeWebApp.ViewModels.ProfileViewModel
+
+@{
+    ViewData["Title"] = "Profil";
+}
+
+<style>
+    .small-board {
+        border-collapse: collapse;
+    }
+
+        .small-board td {
+            width: 18px;
+            height: 18px;
+            border: 1px solid #ccc;
+            text-align: center;
+            vertical-align: middle;
+            font-size: 0.8rem;
+            padding: 0;
+        }
+</style>
+
+<h2>Profil – @Model.UserName</h2>
+
+@if (!Model.Games.Any())
+{
+    <p>Még nem játszottál le egyetlen meccset sem.</p>
+}
+else
+{
+    <table class="table table-striped table-sm">
+        <thead>
+            <tr>
+                <th>Dátum</th>
+                <th>Ellenfél</th>
+                <th>Eredmény</th>
+                <th>Lépések</th>
+                <th>Tábla</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var g in Model.Games)
+            {
+                var board = (g.FinalBoard ?? "_________").PadRight(9, '_');
+
+                <tr>
+                    <td>@g.StartedAt.ToLocalTime().ToString("yyyy.MM.dd HH:mm")</td>
+                    <td>@g.OpponentName</td>
+                    <td>@g.Result</td>
+                    <td>@g.MovesCount</td>
+                    <td>
+                        <table class="small-board">
+                            @for (var r = 0; r < 3; r++)
+                            {
+                                <tr>
+                                    @for (var c = 0; c < 3; c++)
+                                    {
+                                        var idx = r * 3 + c;
+                                        var ch = board[idx];
+                                        <td>@(ch == '_' ? "" : ch.ToString())</td>
+                                    }
+                                </tr>
+                            }
+                        </table>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

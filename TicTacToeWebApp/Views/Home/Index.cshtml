@@ -3,6 +3,16 @@
 }
 
 <div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+    <h1 class="display-4">Multiplayer Tic-Tac-Toe</h1>
+    <p>Jelentkezz be vagy regisztrálj, hogy játszani tudj!</p>
+
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <p>
+            <a asp-controller="Game" asp-action="Index" class="btn btn-success">
+                Belépés a játékba
+            </a>
+        </p>
+    }
+ 
 </div>
