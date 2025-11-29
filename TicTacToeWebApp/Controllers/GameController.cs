@@ -6,8 +6,9 @@ namespace TicTacToeWebApp.Controllers
     [Authorize]
     public class GameController : Controller
     {
-        public IActionResult Index()
+        public IActionResult Index(int? lobbyId)
         {
+            ViewBag.InitialLobbyId = lobbyId;
             return View();
         }
     }

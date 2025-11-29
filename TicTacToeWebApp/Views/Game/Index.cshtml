@@ -8,6 +8,12 @@
     <div class="col-md-4">
         <h4>Lobby</h4>
 
+        <div class="mb-3">
+            <a asp-controller="Lobby" asp-action="Index" class="btn btn-outline-primary">
+                Lobby lista megnyitása
+            </a>
+        </div>
+
         <div class="mb-2">
             <label for="lobbyName">Lobby név</label>
             <input id="lobbyName" class="form-control" placeholder="pl. Kevin lobbyja" />
@@ -90,6 +96,15 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
 
     <script>
+        // C# ViewBag -> JS
+        @* ha van InitialLobbyId, legyen egy szám, ha nincs, akkor null *@
+        @{
+                var jsLobbyId = ViewBag.InitialLobbyId != null
+                        ? ViewBag.InitialLobbyId.ToString()
+                        : "null";
+        }
+        const initialLobbyId = @Html.Raw(jsLobbyId);
+
         const logDiv = document.getElementById("log");
         const boardTable = document.getElementById("board");
         const lblLobbyId = document.getElementById("currentLobbyId");
@@ -350,19 +365,33 @@
         // Kapcsolat indítás
         // ----------------------------------------------------
 
-        connection.start()
-            .then(function () {
-                log("Kapcsolódva a GameHub-hoz.");
-                return connection.invoke("GetMyUserId");
-            })
-            .then(function (id) {
-                myUserId = id;
-                myUserIdStr = id.toString();
-                log("Saját UserId: " + myUserId);
-                updateTurnInfo();
-            })
-            .catch(function (err) {
-                log("SignalR hiba: " + err.toString());
-            });
+            connection.start()
+        .then(function () {
+            log("Kapcsolódva a GameHub-hoz.");
+            return connection.invoke("GetMyUserId");
+        })
+        .then(function (id) {
+            myUserId = id;
+            myUserIdStr = id.toString();
+            log("Saját UserId: " + myUserId);
+            updateTurnInfo();
+
+            // Ha a szerver adott egy lobbyId-t (pl. Lobby listáról jöttünk),
+            // akkor automatikusan csatlakozzunk ahhoz a lobbyhoz.
+            if (initialLobbyId !== null) {
+                log("Automatikus csatlakozás a lobbyhoz: " + initialLobbyId);
+                return connection.invoke("JoinLobby", initialLobbyId)
+                    .then(() => {
+                        currentLobbyId = initialLobbyId;
+                        lblLobbyId.textContent = initialLobbyId;
+                        btnStartGame.disabled = false;
+                        log("Sikeresen csatlakoztál a lobbyhoz (ID = " + initialLobbyId + ").");
+                    })
+                    .catch(err => handleHubError(err, "Auto JoinLobby"));
+            }
+        })
+        .catch(function (err) {
+            log("SignalR hiba: " + err.toString());
+        });
     </script>
 }
